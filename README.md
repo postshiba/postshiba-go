@@ -58,6 +58,43 @@ res, err := client.EmailsSendOnCluster(ctx, "NmQpXr", body, &postshiba.SendOnClu
 })
 ```
 
+## Send in bulk
+
+Send up to 1,000 `messages` in one request. Each has `to`, an optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values. Pass `SendOptions` to pin a cluster.
+
+```go
+res, err := client.EmailsSendBulk(ctx, map[string]any{
+	"from":     "Party <hello@mail.example.com>",
+	"subject":  "{{ name }}, you're invited",
+	"html":     "<p>RSVP at {{ rsvp_url }}</p>",
+	"text":     "RSVP at {{ rsvp_url }}",
+	"reply_to": "rsvp+{{ guest_id }}@inbox.example.com",
+	"headers": map[string]any{
+		"List-Unsubscribe":      "<{{ unsubscribe_url }}>",
+		"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+	},
+	"unique_args": map[string]any{"event_id": "evt_1"},
+	"reference":   "invites-2026-11-28",
+	"messages": []map[string]any{
+		{
+			"to":   "ada@example.com",
+			"name": "Ada",
+			"variables": map[string]any{
+				"guest_id":        "g1",
+				"rsvp_url":        "https://example.com/r/g1",
+				"unsubscribe_url": "https://example.com/u/g1",
+			},
+			"unique_args": map[string]any{"invite_id": "inv_1"},
+		},
+	},
+})
+
+batches, err := client.EmailsListBulk(ctx, &postshiba.ListBulkOptions{Reference: "invites-2026-11-28"})
+batch, err := client.EmailsGetBulk(ctx, "bLkSnD")
+```
+
+Bulk sends take no `Idempotency-Key`. If a request times out, check `EmailsListBulk` for its `reference` before sending again.
+
 ## API
 
 ### Users
@@ -83,6 +120,8 @@ cluster, err := client.ClustersDelete(ctx, "NmQpXr")
 cluster, err := client.ClustersBoost(ctx, "NmQpXr", map[string]any{"sku": "small_to_large"})
 cluster, err := client.ClustersExtendBoost(ctx, "NmQpXr", map[string]any{"idempotency_key": "extend-1"})
 cluster, err := client.ClustersCancelBoost(ctx, "NmQpXr")
+cluster, err := client.ClustersReactivate(ctx, "NmQpXr")
+cluster, err := client.ClustersSetAutoBoost(ctx, "NmQpXr", map[string]any{"sku": "small_to_medium", "monthly_limit": 3})
 ```
 
 ### Network
@@ -94,6 +133,21 @@ ip, err := client.NetworkAssign(ctx, map[string]any{"ip_address_id": "IpQwEr", "
 ip, err := client.NetworkUnassign(ctx, map[string]any{"ip_address_id": "IpQwEr", "cluster_id": "NmQpXr"})
 ip, err := client.NetworkSwitch(ctx, map[string]any{"ip_address_id": "IpQwEr", "cluster_id": "NmQpXr"})
 ip, err := client.NetworkRelease(ctx, map[string]any{"ip_address_id": "IpQwEr"})
+ip, err := client.NetworkWarmup(ctx, map[string]any{"ip_address_id": "IpQwEr", "warmup_mode": "slow"})
+```
+
+### IP pools
+
+```go
+pools, err := client.IPPoolsList(ctx, &postshiba.IPPoolsListOptions{Classification: "bulk"})
+pool, err := client.IPPoolsGet(ctx, "PoOlIp")
+pool, err := client.IPPoolsCreate(ctx, map[string]any{"name": "site_123", "classification": "bulk", "warmup_overflow": true})
+pool, err := client.IPPoolsUpdate(ctx, "PoOlIp", map[string]any{"name": "site_123_bulk", "warmup_overflow": false})
+pool, err := client.IPPoolsAddIP(ctx, "PoOlIp", map[string]any{"ip_address_id": "IpQwEr", "weight": 100})
+pool, err := client.IPPoolsRemoveIP(ctx, "PoOlIp", map[string]any{"ip_address_id": "IpQwEr"})
+pool, err := client.IPPoolsAttach(ctx, "PoOlIp", map[string]any{"cluster_id": "NmQpXr"})
+pool, err := client.IPPoolsDetach(ctx, "PoOlIp", map[string]any{"cluster_id": "NmQpXr"})
+_, err = client.IPPoolsDelete(ctx, "PoOlIp")
 ```
 
 ### Sending domains
@@ -112,6 +166,12 @@ domain, err := client.SendingDomainsVerify(ctx, "HsVtYk")
 domain, err := client.SendingDomainsSuspend(ctx, "HsVtYk")
 domain, err := client.SendingDomainsResume(ctx, "HsVtYk")
 domain, err := client.SendingDomainsMakePrimary(ctx, "HsVtYk")
+domain, err := client.SendingDomainsFlushQueue(ctx, "HsVtYk")
+domain, err := client.SendingDomainsMove(ctx, "HsVtYk", map[string]any{
+	"sending_domain": map[string]any{"tenant_id": "WbLcFd"},
+})
+check, err := client.SendingDomainsCanISendThis(ctx, "HsVtYk")
+report, err := client.SendingDomainsCanISendThisResult(ctx, "HsVtYk", "tok_cist")
 _, err = client.SendingDomainsDelete(ctx, "HsVtYk")
 ```
 
@@ -123,6 +183,11 @@ tenant, err := client.TenantsGet(ctx, "WbLcFd")
 tenant, err := client.TenantsCreate(ctx, map[string]any{
 	"tenant": map[string]any{"name": "Acme Florist"},
 })
+tenant, err := client.TenantsUpdate(ctx, "WbLcFd", map[string]any{
+	"tenant": map[string]any{"suppress_hard_bounces": false},
+})
+tenant, err := client.TenantsSuspend(ctx, "WbLcFd")
+tenant, err := client.TenantsResume(ctx, "WbLcFd")
 _, err = client.TenantsDelete(ctx, "WbLcFd")
 ```
 
@@ -140,6 +205,9 @@ inbox, err := client.InboxesCreate(ctx, map[string]any{
 	},
 })
 inbox, err := client.InboxesVerify(ctx, "PqRzMn")
+inbox, err := client.InboxesUpdate(ctx, "PqRzMn", map[string]any{
+	"inbox": map[string]any{"webhook_url": "https://hooks.example.com/mail", "webhook_format": "json"},
+})
 inbox, err := client.InboxesDelete(ctx, "PqRzMn")
 ```
 
@@ -151,12 +219,69 @@ message, err := client.MessagesGet(ctx, "PqRzMn", "GxTyVu")
 file, err := client.MessagesDownloadAttachment(ctx, "PqRzMn", "GxTyVu", 1)
 ```
 
+### Outbound messages
+
+```go
+sent, err := client.OutboundMessagesList(ctx, &postshiba.OutboundMessagesListOptions{Q: "receipt", Limit: 25})
+msg, err := client.OutboundMessagesGet(ctx, "OuTbMs")
+source, err := client.OutboundMessagesRaw(ctx, "OuTbMs")
+file, err := client.OutboundMessagesDownloadAttachment(ctx, "OuTbMs", 1)
+
+retention, err := client.OutboundRetentionGet(ctx)
+retention, err := client.OutboundRetentionUpdate(ctx, map[string]any{
+	"team": map[string]any{"outbound_retention_days": 45},
+})
+```
+
+`OutboundMessagesRaw` returns the `message/rfc822` source as a string.
+
+### DKIM signing
+
+```go
+dkim, err := client.DKIMSigningGet(ctx)
+dkim, err := client.DKIMSigningUpdate(ctx, map[string]any{
+	"team": map[string]any{"sign_with_primary_domain": false},
+})
+```
+
 ### Events
 
 ```go
 events, err := client.EventsListTeam(ctx)
 events, err := client.EventsList(ctx, "NmQpXr")
 event, err := client.EventsGet(ctx, "JkLmNp")
+```
+
+### Recipients, analytics, and status
+
+```go
+recipient, err := client.RecipientsGet(ctx, "dest@example.com")
+compare := true
+report, err := client.AnalyticsGet(ctx, &postshiba.AnalyticsOptions{
+	Since:     "2026-09-15T12:00:00Z",
+	Until:     "2026-09-16T12:00:00Z",
+	Dimension: "mx_provider",
+	Compare:   &compare,
+})
+status, err := client.StatusGet(ctx)
+```
+
+Query options left empty are not sent.
+
+### Planned sends
+
+```go
+plans, err := client.PlannedSendsList(ctx)
+plan, err := client.PlannedSendsGet(ctx, "PlAnSd")
+plan, err := client.PlannedSendsCreate(ctx, map[string]any{
+	"planned_send": map[string]any{
+		"cluster_id":      "NmQpXr",
+		"volume_per_hour": 500,
+		"scheduled_for":   "2026-09-21T09:00:00Z",
+		"name":            "Launch",
+	},
+})
+plan, err := client.PlannedSendsCancel(ctx, "PlAnSd")
 ```
 
 ### SMTP credentials
@@ -166,6 +291,7 @@ cred, err := client.SMTPCredentialsCreate(ctx, "NmQpXr", map[string]any{
 	"smtp_credential": map[string]any{"tenant_id": "WbLcFd"},
 })
 _, err = client.SMTPCredentialsDelete(ctx, "NmQpXr", "RvWsXq")
+cred, err := client.SMTPCredentialsEnable(ctx, "NmQpXr", "RvWsXq")
 ```
 
 The password is present on create only.
@@ -189,6 +315,7 @@ hook, err = client.WebhooksUpdate(ctx, "CdFgHj", map[string]any{
 	},
 })
 _, err = client.WebhooksDelete(ctx, "CdFgHj")
+result, err := client.WebhooksSendTest(ctx, "CdFgHj")
 ```
 
 The secret is present on get and create. It is omitted on list and update.
@@ -228,6 +355,12 @@ row, err := client.SuppressionsImport(ctx, map[string]any{
 	"tenant_id": "WbLcFd",
 })
 _, err = client.SuppressionsDelete(ctx, "YtReWq")
+res, err := client.SuppressionsBulkDelete(ctx, map[string]any{
+	"emails":    []string{"blocked@example.com", "old@example.com"},
+	"reason":    "bounce",
+	"tenant_id": "WbLcFd",
+	"before":    "2026-02-01T00:00:00Z",
+})
 ```
 
 ### Firewall
@@ -241,6 +374,44 @@ entry, err := client.FirewallAddEntry(ctx, map[string]any{
 	"firewall_entry": map[string]any{"list": "deny", "value": "mailinator.com"},
 })
 _, err = client.FirewallDeleteEntry(ctx, "PqRzMn")
+```
+
+### ShieldShiba sites
+
+```go
+sites, err := client.ShieldSitesList(ctx)
+site, err := client.ShieldSitesGet(ctx, "ShLdSt")
+site, err := client.ShieldSitesCreate(ctx, map[string]any{
+	"shield_site": map[string]any{
+		"name":              "Signup",
+		"allowed_hostnames": "acme.com, app.acme.com",
+		"block_hosting":     true,
+		"block_free_email":  false,
+	},
+})
+site, err := client.ShieldSitesUpdate(ctx, "ShLdSt", map[string]any{
+	"shield_site": map[string]any{"block_free_email": true},
+})
+site, err := client.ShieldSitesRotateSecret(ctx, "ShLdSt")
+_, err = client.ShieldSitesDelete(ctx, "ShLdSt")
+```
+
+### Support tickets
+
+```go
+all := true
+tickets, err := client.SupportTicketsList(ctx, &postshiba.SupportTicketsListOptions{All: &all})
+ticket, err := client.SupportTicketsGet(ctx, "SuPtKt")
+ticket, err := client.SupportTicketsCreate(ctx, map[string]any{
+	"support_ticket": map[string]any{
+		"subject":  "Forwarded mail bounces with SPF fail",
+		"category": "receiving",
+		"body":     "Mail forwarded from our Google Workspace support address bounces with 550 5.7.1 SPF fail.",
+	},
+})
+ticket, err := client.SupportTicketsReply(ctx, "SuPtKt", map[string]any{
+	"support_ticket_message": map[string]any{"body": "It still bounces for mail from example.com."},
+})
 ```
 
 ## Verify webhooks
