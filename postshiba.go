@@ -1,5 +1,5 @@
 // Package postshiba is a client for the PostShiba API.
-// Version 0.1.0
+// Version 0.2.0
 package postshiba
 
 import (
