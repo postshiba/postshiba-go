@@ -58,6 +58,18 @@ res, err := client.EmailsSendOnCluster(ctx, "NmQpXr", body, &postshiba.SendOnClu
 })
 ```
 
+## Send a calendar invitation
+
+Use UTF-8 calendar text in `ics` and match its `METHOD` (`REQUEST`, `CANCEL` or `REPLY`). An `.ics` in `attachments` stays a file.
+
+```go
+res, err := client.EmailsSend(ctx, map[string]any{
+    "from": "hello@mail.example.com", "to": []string{"you@example.com"},
+    "subject": "Team meeting", "text": "Join us for the team meeting.",
+    "calendar": map[string]string{"method": "REQUEST", "content": string(ics)},
+})
+```
+
 ## Send in bulk
 
 Send up to 1,000 `messages` in one request. Each has `to`, an optional `name`, `variables`, and `unique_args`. Liquid such as `{{ name }}` works in `subject`, `html`, `text`, `reply_to`, and header values. Pass `SendOptions` to pin a cluster.
